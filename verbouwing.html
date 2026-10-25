@@ -53,8 +53,9 @@ h2 small{text-transform:none;letter-spacing:0;font-size:12px}
 .meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .chip{font-size:12px;background:var(--chip);color:var(--ink);padding:2px 8px;border-radius:20px;white-space:nowrap}
 .chip.late{background:#fde4e0;color:var(--bad)}.chip.today{background:#fff0d6;color:#a86400}
+.chip.prio{background:#fde4e0;color:var(--bad);font-weight:700}.chip.keuze{background:#efe6fb;color:#6b3fa0}
 .chip.voorstel{background:#e6eefb;color:var(--info)}.chip.wacht{background:#fff0d6;color:#a86400}
-@media (prefers-color-scheme:dark){.chip.late{background:#4a2420}.chip.today{background:#4a3a14}.chip.voorstel{background:#1f3350}.chip.wacht{background:#4a3a14}}
+@media (prefers-color-scheme:dark){.chip.prio{background:#4a2420}.chip.keuze{background:#33214a;color:#cfb3f0}.chip.late{background:#4a2420}.chip.today{background:#4a3a14}.chip.voorstel{background:#1f3350}.chip.wacht{background:#4a3a14}}
 .room{cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden}
 .room .ph{height:84px;background:var(--chip) center/cover;display:grid;place-items:center;color:var(--mut);font-size:12px}
 .room .in{padding:2px 12px 12px;display:flex;flex-direction:column;gap:6px}
@@ -236,7 +237,7 @@ async function loadRemote(){
     for(const k in remote) if(!pending[k]) S.items[k] = {soort:remote[k].soort, id:remote[k].id, data:remote[k].data, bijgewerkt:remote[k].bijgewerkt};
     for(const k in S.items) if(!remote[k] && !pending[k]) delete S.items[k];
   }
-  hernoemKamers(); migreerGeld();
+  hernoemKamers(); migreerAlles();
   persist(); await flush(); render();
 }
 const KAMERNAMEN = {bg_kamer2:['Kamer (straat)','Garage'], v1_slk1:['Slaapkamer 1','Logeer- / meditatiekamer'], v1_slk2:['Slaapkamer 2','Inloopkast'], v1_slk3:['Slaapkamer 3','Slaapkamer Liz'], v1_slk4:['Slaapkamer 4','Slaapkamer Paulien & Joeri'], v2_slk5:['Slaapkamer 5','Slaapkamer Charli']};
@@ -259,6 +260,126 @@ function migreerGeld(){
     eigen:27267});
   zet('instelling','geld_v1',{op:nu});
 }
+function migreerKlussen(){
+  if(S.items[K('instelling','klussen_v2')]) return;
+  const nu = new Date().toISOString();
+  const zet = (soort,id,data) => { S.items[K(soort,id)] = {soort,id,data,bijgewerkt:nu}; pending[K(soort,id)] = 1; };
+  const VERF = '2026-10-30', DAK = '2026-11-09', NADAK = '2026-11-12', DL = '2026-11-20', KLEUR = '2026-10-28';
+
+  // Zolder-ruimte erbij als die er nog niet is
+  let voor = kamers().find(k => /voorzolder/i.test(k.naam));
+  if(!voor){ zet('kamer','v2_voor',{naam:'Voorzolder',verdieping:'Zolder',volgorde:14.5}); voor = {id:'v2_voor'}; }
+  const R = {charli:'v2_slk5', liz:'v1_slk3', jp:'v1_slk4', kleding:'v1_slk2', logeer:'v1_slk1', overloop:'v1_over', hal:'bg_hal', werk:'bg_kamer1',
+    woon:'bg_woon', keuken:'bg_keuken', was:'bg_was', garage:'bg_kamer2', bad:'v1_bad', tuin:'tuin', voor:voor.id};
+  const kid = key => (key && get('kamer',R[key])) ? R[key] : null;
+
+  // Mijlpalen
+  [['m_verf','Start verven',VERF],['m_dak2','Nieuw dak',DAK],['m_klus','Deadline klussen',DL]].forEach(([id,titel,datum]) => { if(!S.items[K('mijlpaal',id)]) zet('mijlpaal',id,{titel,datum}); });
+
+  // Bestaande kamertaken: verven kan pas vanaf 30 okt, zolder na het dak, prio uit het schriftje
+  const pas = (id,d) => { const t = get('taak',id); if(t) zet('taak',id,{...t,...d}); };
+  const vanaf = (id,oud,nieuw) => { const t = get('taak',id); if(t && t.start === oud) pas(id,{start:nieuw}); };
+  ['t_liz','t_pj','t_verf'].forEach(id => vanaf(id,'2026-10-15',VERF)); vanaf('t_charli','2026-10-15',NADAK);
+  ['t_liz','t_pj','t_charli'].forEach(id => pas(id,{prio:true}));
+
+  // Kamernotities uit het schriftje (alleen als er nog niets staat)
+  const nota = (id,tekst) => { const k = get('kamer',id); if(k && !k.notitie) zet('kamer',id,{...k,notitie:tekst}); };
+  nota('v2_slk5','Boekenkast: geel · Groene muur: lavendel · Overige muren + plafond: wit · Rolgordijn: nog kiezen');
+  nota('v1_over','Muren: wit');
+
+  // [id, titel, kamer, start, deadline, opties]
+  const klus = [
+    ['k_verf_kopen','Verf, grondverf en afplakmateriaal kopen',null,'','2026-10-29',{prio:1,notitie:'Nodig vóór de verfstart op vr 30 okt. Eerst de kleuren kiezen (tab Keuzes).'}],
+    ['k_bestel','Meubelonderdelen bestellen (bureaus, bedden, kasten)',null,'','2026-11-06',{prio:1,notitie:'Let op de levertijd: alles moet vóór 20 nov binnen zijn.'}],
+    ['k_dak','Dak vervangen',null,DAK,DAK,{wie:'aannemer',prio:1,notitie:'Maandag 9 nov. Duur bij de dakdekker bevestigen. Zolder (Charli, voorzolder) pas schilderen als het dak klaar is.'}],
+
+    ['k_ch_vens','Vensterbank afwerken','charli',NADAK,DL,{}],
+    ['k_ch_kast','Kast: grondverf + aflakken (geel)','charli',NADAK,DL,{}],
+    ['k_ch_velux','Velux-kozijn: grondverf + aflakken','charli',NADAK,DL,{}],
+    ['k_ch_deur','Deur + kozijn + plinten: grondverf + aflakken','charli',NADAK,DL,{}],
+    ['k_ch_muur','Muren + plafond schilderen','charli',NADAK,DL,{notitie:'Groene muur lavendel, overige muren + plafond wit.'}],
+    ['k_ch_bureau','Bureau Charli bouwen','charli','',DL,{notitie:'Onderdelen bestellen, daarna installeren.'}],
+    ['k_ch_bed','Bed Charli bouwen','charli','',DL,{notitie:'Bed + matras bestellen, daarna installeren.'}],
+
+    ['k_li_vens','Vensterbank afwerken','liz',VERF,DL,{}],
+    ['k_li_muur','Muren schilderen','liz',VERF,DL,{}],
+    ['k_li_plaf','Plafond schilderen','liz',VERF,DL,{}],
+    ['k_li_bureau','Bureau Liz: onderdelen kopen + bouwen','liz','',DL,{}],
+    ['k_li_kast_ontw','Kastenwand Liz ontwerpen','liz','','2026-11-02',{}],
+    ['k_li_kast','Kastenwand Liz bestellen + bouwen','liz','',DL,{}],
+    ['k_li_bed','Bed Liz bestellen + installeren','liz','',DL,{}],
+
+    ['k_jp_verf','Muren + plafond schilderen','jp',VERF,DL,{}],
+    ['k_jp_achter','Achterwand bed bestellen + installeren','jp','',DL,{}],
+    ['k_jp_bed','Bed JP bestellen + installeren','jp','',DL,{}],
+    ['k_jp_kast','Kastenwand JP: onderdelen bestellen, installeren + deuren behangen','jp','',DL,{notitie:'Schets staat in het schriftje.'}],
+
+    ['k_ov_deuren','Deuren + kozijnen + plinten: gronden + aflakken','overloop',VERF,DL,{notitie:'Kozijnen boven worden mogelijk vervangen: eerst die keuze maken.'}],
+    ['k_ov_muur','Muren schilderen (wit)','overloop',VERF,DL,{}],
+    ['k_ov_kast','Boekenkast bij de trap bouwen + aflakken','overloop','',DL,{}],
+    ['k_ov_trap','Trap schuren, gronden + aflakken','overloop','','',{notitie:'Later, na de verhuizing.'}],
+
+    ['k_kl_af','Kledingkamer af (bestaande kasten + kledingrekken)','kleding','',DL,{prio:1,notitie:'Het echte project komt na de verhuizing.'}],
+    ['k_kl_muur','Muren kledingkamer schilderen','kleding',VERF,DL,{}],
+    ['k_lg_proj','Logeer- / practice- / pianokamer: project na de verhuizing','logeer','','',{}],
+
+    ['k_bad_plaf','Plafond badkamer schilderen','bad','',DL,{prio:1,notitie:'Pas als de aannemer klaar is met de badkamer.'}],
+
+    ['k_vz_plaat','Voorzolder: plaat voor het gat','voor','',DL,{}],
+    ['k_vz_verf','Voorzolder schilderen','voor',NADAK,DL,{}],
+
+    ['k_wk_verf','Werkkamer schilderen','werk',VERF,DL,{}],
+    ['k_wk_kast','Kastenwand werkkamer bouwen','werk','',DL,{}],
+    ['k_wk_bureau','Bureau werkkamer bouwen','werk','',DL,{}],
+
+    ['k_wo_muren','Gladde muren woonkamer schilderen','woon',VERF,DL,{prio:1}],
+
+    ['k_hal_verf','Hal schilderen','hal',VERF,DL,{}],
+    ['k_hal_kast','Garderobekast hal bestellen + installeren','hal','',DL,{notitie:'Maten van de hal staan in het schriftje.'}],
+    ['k_hal_deur','Voordeur winddicht maken','hal','',DL,{prio:1}],
+    ['k_hal_bus','Brievenbus waterdicht maken','hal','',DL,{prio:1}],
+
+    ['k_ke_muur','Muur keuken schilderen (oid)','keuken',VERF,DL,{prio:1}],
+    ['k_ke_koffie','Koffiehoek + bar bouwen','keuken','',DL,{notitie:'Eerst kiezen: muur koffiehoek / tegels.'}],
+    ['k_wa_inricht','Wasruimte inrichten (waskast bouwen)','was','',DL,{}],
+    ['k_tu_hok','Konijnenhok','tuin','',DL,{prio:1}]
+  ];
+  const keuze = [
+    ['c_kozijn','Kozijnen boven: vervangen of schilderen?',null,'',KLEUR,{prio:1,notitie:'Bepaalt of we de kozijnen boven nu moeten schilderen.'}],
+    ['c_zolder','Zolder schilderen vóór of na het dak?',null,'','2026-10-29',{prio:1,notitie:'Nu ingepland na het dak (vanaf 12 nov). Wil je eerder verven? Pas dan de startdatum van de zolder-taken aan.'}],
+    ['c_woon_kleur','Kleur lange muur woonkamer / behang','woon','',KLEUR,{}],
+    ['c_ke_kleur','Kleur muren + plafond keuken','keuken','',KLEUR,{}],
+    ['c_koffie','Muur koffiehoek / tegels','keuken','',KLEUR,{}],
+    ['c_werk_kleur','Kleur werkkamer','werk','',KLEUR,{}],
+    ['c_hal_kleur','Kleur hal (muren, plafond)','hal','',KLEUR,{}],
+    ['c_ov_kleur','Kleur deuren + kozijnen + plinten overloop','overloop','',KLEUR,{}],
+    ['c_bad_kleur','Kleur plafond badkamer','bad','',KLEUR,{}],
+    ['c_kl_kleur','Kleur muren kledingkamer','kleding','',KLEUR,{}],
+    ['c_vz_kleur','Kleur voorzolder','voor','',KLEUR,{}],
+    ['c_li_kleur','Kleur muren + plafond Liz','liz','',KLEUR,{}],
+    ['c_jp_kleur','Kleur muren, plafond + kastenwand JP','jp','',KLEUR,{}],
+    ['c_hal_kast','Garderobekast hal + indeling','hal','','2026-11-02',{}],
+    ['c_hok','Konijnenhok: model + plek','tuin','','2026-11-02',{}],
+    ['c_kl_indeling','Indeling kledingkamer','kleding','','2026-11-06',{}],
+    ['c_wasm','Wasmachine + droger kiezen en kopen','was','','2026-11-06',{prio:1}],
+    ['c_ch_rol','Rolgordijn Charli','charli','','2026-11-06',{}],
+    ['c_ch_opberg','Opbergen knuffels en/of speelgoed Charli','charli','','2026-11-06',{}],
+    ['c_ch_kleed','Vloerkleed Charli?','charli','','',{}],
+    ['c_li_rol','Rolgordijn Liz','liz','','2026-11-06',{}],
+    ['c_li_kleed','Vloerkleed Liz?','liz','','',{}],
+    ['c_gord_be','Gordijnen beneden',null,'','2026-11-06',{}],
+    ['c_gord_sl','Gordijnen slaapkamers',null,'','2026-11-06',{}],
+    ['c_gord_ga','Gordijnen garage','garage','','',{}],
+    ['c_vloer_b','Vloer bovenverdieping',null,'','',{}],
+    ['c_vloer_be','Vloer beneden',null,'','',{}],
+    ['c_ov_trap','Kleur trap (later)','overloop','','',{}]
+  ];
+  const basis = {status:'todo',wie:'samen',kamer:null,start:'',deadline:'',schatting:null,post:'',notitie:'',voorstel:false};
+  klus.forEach(([id,titel,k,start,deadline,o]) => { if(!S.items[K('taak',id)]) zet('taak',id,{...basis,titel,kamer:kid(k),start,deadline,...o,prio:!!o.prio}); });
+  keuze.forEach(([id,titel,k,start,deadline,o]) => { if(!S.items[K('taak',id)]) zet('taak',id,{...basis,titel,kamer:kid(k),start,deadline,...o,prio:!!o.prio,keuze:true}); });
+  zet('instelling','klussen_v2',{op:nu});
+}
+const migreerAlles = () => { migreerGeld(); migreerKlussen(); };
 function subscribe(){
   if(rt) return;
   rt = sb.channel('items-live').on('postgres_changes', {event:'*', schema:'public', table:'items'}, p => {
@@ -330,12 +451,12 @@ const isLate = t => isOpen(t) && dd(t) && dd(t) < TODAY;
 
 /* ================= Weergaven ================= */
 let tab = 'vandaag', roomId = null, filt = {status:'open', wie:'', kamer:''};
-const TABS = [['vandaag','◉','Vandaag'],['kamers','▦','Kamers'],['taken','☰','Taken'],['planning','▤','Planning'],['budget','€','Budget']];
+const TABS = [['vandaag','◉','Vandaag'],['kamers','▦','Kamers'],['taken','☰','Taken'],['keuzes','◐','Keuzes'],['planning','▤','Planning'],['budget','€','Budget']];
 
 function render(){
   $('#nav').innerHTML = TABS.map(([k,i,l]) => `<button class="${tab===k?'on':''}" data-act="tab" data-v="${k}"><b>${i}</b>${l}</button>`).join('');
   const v = $('#view');
-  v.innerHTML = (roomId ? vKamer() : {vandaag:vVandaag,kamers:vKamers,taken:vTaken,planning:vPlanning,budget:vBudget}[tab]());
+  v.innerHTML = (roomId ? vKamer() : {vandaag:vVandaag,kamers:vKamers,taken:vTaken,keuzes:vKeuzes,planning:vPlanning,budget:vBudget}[tab]());
   $('.fab').style.display = (tab==='budget' && !roomId) ? 'none' : '';
 }
 
@@ -350,9 +471,11 @@ function taskCard(t){
       ${t.kamer ? `<span class="chip">${esc(kamerNaam(t.kamer))}</span>` : ''}
       <span class="chip">${WIE[t.wie]||''}</span>
       ${t.status==='wacht'?'<span class="chip wacht">Wacht op…</span>':''}
+      ${t.prio?'<span class="chip prio">! Prio</span>':''}
+      ${t.keuze?'<span class="chip keuze">Keuze</span>':''}
       ${t.voorstel?'<span class="chip voorstel">Voorstel</span>':''}
       ${t.schatting?`<span class="chip">${eur(t.schatting)}</span>`:''}
-    </div></div></div>`;
+    </div>${t.keuze && t.notitie ? `<div class="muted" style="margin-top:5px">${esc(t.notitie)}</div>` : ''}</div></div>`;
 }
 const section = (titel, ts, extra='') => ts.length ? `<h2>${titel}<small>${extra||ts.length}</small></h2>${ts.map(taskCard).join('')}` : '';
 
@@ -433,10 +556,20 @@ function vTaken(){
     ${ts.map(taskCard).join('') || '<div class="empty">Geen taken met dit filter.</div>'}`;
 }
 
+function vKeuzes(){
+  const ks = taken().filter(t => t.keuze), open = ks.filter(isOpen).sort(bySort), klaar = ks.filter(t => !isOpen(t)).sort(bySort);
+  const p = ks.length ? Math.round(100*klaar.length/ks.length) : 0;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${klaar.length} van ${ks.length} keuzes gemaakt</b><span class="muted">${p}%</span></div>
+    <div class="bar" style="margin-top:8px"><i style="width:${p}%"></i></div>
+    <p class="muted" style="margin:10px 0 0">Tik op een keuze, schrijf wat jullie kiezen bij Notitie en vink af.</p></div>
+    ${section('Nog te kiezen', open)}${section('Gekozen', klaar)}
+    ${ks.length ? '' : '<div class="empty">Nog geen keuzes.</div>'}`;
+}
+
 function vPlanning(){
   const start = addD(TODAY, -((dt(TODAY).getDay()+6)%7)), end = addD(VERHUIS, 3), W = 22, n = diff(start,end)+1;
-  const ts = taken().filter(t => (t.start||t.deadline) && (t.start||t.deadline) <= end).sort((a,b)=>(a.start||a.deadline).localeCompare(b.start||b.deadline));
-  const later = taken().filter(t => (t.start||t.deadline) > end).sort(bySort);
+  const ts = taken().filter(t => !t.keuze && (t.start||t.deadline) && (t.start||t.deadline) <= end).sort((a,b)=>(a.start||a.deadline).localeCompare(b.start||b.deadline));
+  const later = taken().filter(t => !t.keuze && (t.start||t.deadline) > end).sort(bySort);
   const x = d => diff(start,d) * W;
   let head = '';
   for(let i=0;i<n;i+=7){ head += `<div style="width:${W*7}px">${fd(addD(start,i))}</div>`; }
@@ -505,7 +638,7 @@ function vBudget(){
 function printLijst(){
   const open = taken().filter(isOpen).sort(bySort), groepen = [];
   const kort = s => { s = String(s||''); return s.length > 90 ? s.slice(0,88) + '…' : s; };
-  const rij = t => `<tr><td class="b"><i></i></td><td>${esc(t.titel)}${t.voorstel?' <span class="vt">voorstel</span>':''}${t.notitie?`<small>${esc(kort(t.notitie))}</small>`:''}</td><td class="w">${WIE[t.wie]||''}</td><td class="d">${t.deadline?fd(t.deadline):''}</td><td class="o"></td></tr>`;
+  const rij = t => `<tr><td class="b"><i></i></td><td>${t.prio?'<b>! </b>':''}${esc(t.titel)}${t.voorstel?' <span class="vt">voorstel</span>':''}${t.notitie?`<small>${esc(kort(t.notitie))}</small>`:''}</td><td class="w">${WIE[t.wie]||''}</td><td class="d">${t.deadline?fd(t.deadline):''}</td><td class="o"></td></tr>`;
   const leeg = n => Array.from({length:n},()=>'<tr class="leeg"><td class="b"><i></i></td><td></td><td class="w"></td><td class="d"></td><td class="o"></td></tr>').join('');
   kamers().forEach(k => { const ts = open.filter(t => t.kamer === k.id); if(ts.length) groepen.push([k.naam, k.verdieping, ts]); });
   const alg = open.filter(t => !t.kamer || !get('kamer',t.kamer)); if(alg.length) groepen.push(['Algemeen','', alg]);
@@ -547,7 +680,7 @@ const val = id => document.getElementById(id).value;
 const opts = (obj,sel) => Object.entries(obj).map(([k,v]) => `<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
 
 function taskForm(id, pre={}){
-  const t = id ? get('taak',id) : {status:'todo',wie:'samen',kamer:pre.kamer||'',start:'',deadline:'',schatting:null,post:'',notitie:'',titel:''};
+  const t = id ? get('taak',id) : {status:'todo',wie:'samen',kamer:pre.kamer||'',start:'',deadline:'',schatting:null,post:'',notitie:'',titel:'',keuze:!!pre.keuze};
   const posten = list('post');
   modal(`<h3>${id?'Taak bewerken':'Nieuwe taak'}</h3>
     <label>Wat moet er gebeuren?</label><input id="f_titel" value="${esc(t.titel)}" placeholder="Bijv. Muren schuren en verven">
@@ -558,6 +691,8 @@ function taskForm(id, pre={}){
     <div><label>Geschatte kosten (€)</label><input id="f_schatting" inputmode="decimal" value="${t.schatting??''}" placeholder="0"></div></div>
     <label>Uitgavepost</label><select id="f_post"><option value="">Geen</option>${posten.map(p=>`<option value="${p.id}" ${t.post===p.id?'selected':''}>${esc(p.naam)}</option>`).join('')}</select>
     <label>Notitie</label><textarea id="f_notitie">${esc(t.notitie||'')}</textarea>
+    <label style="display:inline-block;margin-right:16px"><input type="checkbox" id="f_prio" style="width:auto" ${t.prio?'checked':''}> Prioriteit (!)</label>
+    <label style="display:inline-block"><input type="checkbox" id="f_keuze" style="width:auto" ${t.keuze?'checked':''}> Keuze (nog te maken)</label>
     <div class="actions"><button class="btn del" data-act="delTask" data-id="${id||''}" ${id?'':'style="visibility:hidden"'}>Verwijderen</button><span style="flex:1"></span><button class="btn" data-act="close">Annuleren</button><button class="btn pri" data-act="saveTask" data-id="${id||''}">Opslaan</button></div>`);
 }
 function postForm(id){
@@ -600,12 +735,12 @@ document.addEventListener('click', async e => {
   if(a==='tab'){ tab = el.dataset.v; roomId = null; render(); scrollTo(0,0); }
   else if(a==='toggle'){ e.stopPropagation(); const t = get('taak',id); save('taak',id,{...t,status:t.status==='klaar'?'todo':'klaar',klaarOp:t.status==='klaar'?null:TODAY}); }
   else if(a==='editTask') taskForm(id);
-  else if(a==='newTask'){ e.preventDefault(); taskForm(null,{kamer:el.dataset.kamer||roomId||''}); }
+  else if(a==='newTask'){ e.preventDefault(); taskForm(null,{kamer:el.dataset.kamer||roomId||'', keuze: tab==='keuzes' && !roomId}); }
   else if(a==='saveTask'){
     if(!val('f_titel').trim()) return alert('Geef de taak een naam.');
     const old = id ? get('taak',id) : {};
     save('taak', id||uid(), {...old, titel:val('f_titel').trim(), kamer:val('f_kamer')||null, wie:val('f_wie'), start:val('f_start'), deadline:val('f_deadline'),
-      status:val('f_status'), schatting:num(val('f_schatting')), post:val('f_post'), notitie:val('f_notitie'), voorstel:false, klaarOp: val('f_status')==='klaar' ? (old.klaarOp||TODAY) : null});
+      status:val('f_status'), schatting:num(val('f_schatting')), post:val('f_post'), notitie:val('f_notitie'), voorstel:false, prio:document.getElementById('f_prio').checked, keuze:document.getElementById('f_keuze').checked, klaarOp: val('f_status')==='klaar' ? (old.klaarOp||TODAY) : null});
     closeModal();
   }
   else if(a==='delTask'){ if(confirm('Taak verwijderen?')){ remove('taak',id); closeModal(); } }
@@ -662,18 +797,18 @@ function showLogin(msg=''){
   };
   $('#l_in').onclick = () => go(false); $('#l_new').onclick = () => go(true);
   $('#l_pw').onkeydown = e => { if(e.key==='Enter') go(false); };
-  $('#l_local').onclick = e => { e.preventDefault(); localOnly = true; if(!Object.keys(S.items).length) { seed(); } migreerGeld(); persist(); document.querySelector('nav').style.display = ''; setSync('Lokaal'); render(); };
+  $('#l_local').onclick = e => { e.preventDefault(); localOnly = true; if(!Object.keys(S.items).length) { seed(); } migreerAlles(); persist(); document.querySelector('nav').style.display = ''; setSync('Lokaal'); render(); };
 }
 async function start(session){
   user = session.user; document.querySelector('nav').style.display = ''; setSync('Laden…');
   try{ await loadRemote(); subscribe(); setSync('✓ Gesynchroniseerd'); }
-  catch(e){ console.warn(e); setSync('⚠ Offline'); if(!Object.keys(S.items).length) seed(); migreerGeld(); persist(); render(); }
+  catch(e){ console.warn(e); setSync('⚠ Offline'); if(!Object.keys(S.items).length) seed(); migreerAlles(); persist(); render(); }
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden && user && sb) loadRemote().catch(()=>{}); });
 window.addEventListener('online', () => { if(user) flush(); });
 
 (async function init(){
-  if(!window.supabase){ localOnly = true; if(!Object.keys(S.items).length) seed(); setSync('Lokaal'); return render(); }
+  if(!window.supabase){ localOnly = true; if(!Object.keys(S.items).length) seed(); migreerAlles(); persist(); setSync('Lokaal'); return render(); }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   try{
     const {data} = await sb.auth.getSession();
