@@ -1,11 +1,11 @@
 # Houdt het gratis Supabase-project van het verbouwingsdashboard wakker.
 # Supabase pauzeert gratis projecten na een week zonder gebruik; dit verzoek
-# elke 3 dagen telt als gebruik. De publieke sleutel staat ook al in verbouwing.html.
+# elke dag telt als gebruik. De publieke sleutel staat ook al in verbouwing.html.
 name: Supabase wakker houden
 
 on:
   schedule:
-    - cron: "17 6 */3 * *"
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 jobs:
