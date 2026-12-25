@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Familie Dielhoff 🏠</title>
+  <script src="slot.js"></script>
+  <meta name="robots" content="noindex" />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
@@ -35,6 +37,15 @@
     .header-right   { text-align: right; }
     #clock  { font-size: 2.2rem; font-weight: 800; letter-spacing: 1px; }
     #datum  { font-size: 0.9rem; opacity: 0.85; }
+
+    /* MENU */
+    #menu { position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1.5px solid var(--warm1); box-shadow: var(--shadow); }
+    #menu div { max-width: 1200px; margin: 0 auto; display: flex; gap: 6px; overflow-x: auto; padding: 6px 20px; scrollbar-width: none; }
+    #menu a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 0.92rem; }
+    #menu a:hover, #menu a:focus-visible { background: var(--warm1); }
+    #menu a.eten { background: var(--accent2); color: #fff; }
+    .card { scroll-margin-top: 72px; }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
     /* GRID */
     main {
@@ -332,28 +343,20 @@
     .site-info strong { font-size: 1rem; font-weight: 800; display: block; }
     .site-info span   { font-size: 0.82rem; color: var(--muted); margin-top: 2px; display: block; }
 
-    /* VERBOUWING */
-    #verbouwing-card { grid-column: 1 / -1; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-    .vb-getal { font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; }
-    .vb-links { flex: 0 0 auto; text-align: center; min-width: 140px; }
-    .vb-links p { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
-    .vb-mijlpalen { flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; }
-    .vb-mp { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; padding: 6px 10px; border-radius: 10px; background: var(--warm1); }
-    .vb-mp.voorbij { opacity: 0.5; text-decoration: line-through; }
-    .vb-mp.volgende { background: var(--warm2); font-weight: 800; }
-    .vb-knop { flex: 0 0 auto; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; text-decoration: none; font-weight: 800; padding: 14px 22px; border-radius: 14px; box-shadow: 0 4px 14px rgba(200,80,40,0.25); }
+    /* KNOP OP KAART */
+    .kaart-knop { flex: 0 0 auto; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; text-decoration: none; font-weight: 800; padding: 14px 22px; border-radius: 14px; box-shadow: 0 4px 14px rgba(200,80,40,0.25); }
 
     /* FOOTER */
     footer { text-align: center; padding: 20px; font-size: 0.8rem; color: var(--muted); }
 
     /* RESPONSIVE */
     @media (max-width: 720px) {
-      main { grid-template-columns: 1fr; }
+      main { grid-template-columns: minmax(0, 1fr); }
       #weer-card, #prognose-card, #weekend-card, #quote-card,
       #kalender-card, #taken-card, #prikbord-card,
       #verjaardag-card, #compliment-card, #film-card, #fotos-card,
-      #sites-card, #verbouwing-card { grid-column: 1 / -1; }
-      .vb-knop { width: 100%; text-align: center; }
+      #sites-card { grid-column: 1 / -1; }
+      .kaart-knop { width: 100%; text-align: center; }
       .sites-grid { grid-template-columns: 1fr; }
       .prognose-rij { grid-template-columns: repeat(5, 1fr); gap: 6px; }
       .prognose-dag { padding: 10px 6px; }
@@ -375,6 +378,20 @@
     <div id="datum">laden...</div>
   </div>
 </header>
+
+<nav id="menu" aria-label="Snel naar"><div>
+  <a href="recepten.html" class="eten">🍽️ Recepten</a>
+  <a href="#kalender-card">📅 Agenda</a>
+  <a href="#taken-card">✅ Taken</a>
+  <a href="#prikbord-card">📌 Prikbord</a>
+  <a href="#fotos-card">📸 Foto’s</a>
+  <a href="#weer-card">🌤 Weer</a>
+  <a href="#weekend-card">🎉 Weekend</a>
+  <a href="#verjaardag-card">🎂 Verjaardagen</a>
+  <a href="#compliment-card">🏆 Complimenten</a>
+  <a href="#film-card">🎬 Film</a>
+  <a href="#sites-card">🔗 Plekken</a>
+</div></nav>
 
 <main>
 
@@ -403,24 +420,13 @@
     </div>
   </div>
 
-  <!-- VERBOUWING MESDAGLAAN -->
-  <div class="card" id="verbouwing-card">
-    <div class="vb-links">
-      <div class="card-title" style="justify-content:center">🔨 Verbouwing Mesdaglaan</div>
-      <div class="vb-getal" id="vb-getal">–</div>
-      <p id="vb-label">dagen tot de verhuizing</p>
-    </div>
-    <div class="vb-mijlpalen" id="vb-mijlpalen"></div>
-    <a class="vb-knop" href="verbouwing.html">Open de planning →</a>
-  </div>
-
   <!-- RECEPTEN -->
   <div class="card" id="recepten-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap">
     <div>
       <div class="card-title" style="margin-bottom:4px">🍽️ Wat eten we?</div>
-      <p style="font-size:0.92rem;color:var(--muted)">Recepten die voor ons allemaal kunnen</p>
+      <p style="font-size:0.92rem;color:var(--muted)">Vink aan wie er mee-eet en kies een recept</p>
     </div>
-    <a class="vb-knop" href="recepten.html">Kies een recept →</a>
+    <a class="kaart-knop" href="recepten.html">Kies een recept →</a>
   </div>
 
   <!-- WEEKEND COUNTDOWN -->
@@ -649,30 +655,6 @@ async function laadWeer() {
   }
 }
 laadWeer();
-
-/* ────────────── VERBOUWING MESDAGLAAN ────────────── */
-const VB_MIJLPALEN = [
-  { titel: 'Badkamer slopen',           datum: '2026-10-07' },
-  { titel: 'Dakkapel plaatsen',         datum: '2026-10-12' },
-  { titel: 'Start verbouwing badkamer', datum: '2026-10-13' },
-  { titel: 'Badkamer klaar',            datum: '2026-10-27' },
-  { titel: 'Verhuizen! 🏠',             datum: '2026-11-21' },
-];
-
-function renderVerbouwing() {
-  const vandaag = new Date(); vandaag.setHours(12,0,0,0);
-  const d = s => new Date(s + 'T12:00:00');
-  const dagen = Math.round((d('2026-11-21') - vandaag) / 86400000);
-  document.getElementById('vb-getal').textContent = dagen > 0 ? dagen : '🎉';
-  document.getElementById('vb-label').textContent = dagen > 0 ? (dagen === 1 ? 'dag tot de verhuizing' : 'dagen tot de verhuizing') : 'We wonen aan de Mesdaglaan!';
-  const volgende = VB_MIJLPALEN.find(m => d(m.datum) >= vandaag);
-  document.getElementById('vb-mijlpalen').innerHTML = VB_MIJLPALEN.map(m => {
-    const dt = d(m.datum);
-    const cls = dt < vandaag ? 'voorbij' : m === volgende ? 'volgende' : '';
-    return `<div class="vb-mp ${cls}"><span>${m.titel}</span><span>${DAGEN_K[dt.getDay()]} ${dt.getDate()} ${MAANDEN[dt.getMonth()].slice(0,3)}</span></div>`;
-  }).join('');
-}
-renderVerbouwing();
 
 /* ────────────── WEEKEND AFTELLER ────────────── */
 function updateWeekend() {
