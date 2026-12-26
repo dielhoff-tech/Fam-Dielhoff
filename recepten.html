@@ -588,7 +588,7 @@ async function opLijst(b){const nieuw=[...document.querySelectorAll('ul.in input
  catch{m.textContent='Dat lukte niet zeker. Kijk op de familiepagina, of gebruik Kopieer boodschappen.'}
  b.disabled=false}
 // deelt de losse ovenpagina, zodat de AEG-app hem kan inlezen
-const isOven=r=>!r.eigen&&r.s.some(s=>/\d{3} graden/.test(s));
+const isOven=r=>!r.eigen&&r.s.some(s=>/\d{3} (graden|°C)/.test(s)&&!/Verhit de olie/.test(s));
 async function naarOven(r,b){const url=new URL('oven/'+r.id+'.html',location.href).href;try{if(navigator.share)await navigator.share({title:r.naam,url});else{await navigator.clipboard.writeText(url);b.textContent='Link gekopieerd'}}catch(e){if(e.name!=='AbortError')prompt('Kopieer deze link naar de AEG-app',url)}}
 function bewaard(){$('#top').innerHTML='<h1>Bewaard</h1>';const l=R.filter(r=>fav.includes(r.id));$('#main').innerHTML=(eigen.length?`<h2>Van jullie foto’s</h2><div class="list">${eigen.map(kaart).join('')}</div><p class="meta">Deze staan alleen op deze telefoon.</p>`:'')+(l.length?`<h2>Van de site</h2><div class="list">${l.map(kaart).join('')}</div>`:eigen.length?'':'<p>Nog niets bewaard. Open een recept en tik op Bewaar dit recept.</p>')}
 function energie(){$('#top').innerHTML='<h1>Waar je energie van krijgt</h1>';$('#main').innerHTML=E_HTML}
